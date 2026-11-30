@@ -184,7 +184,7 @@ class Workspace(unittest.TestCase):
         (target/'app.env').write_text(TOKEN)
         with patch.object(ui, 'banner'), patch.object(ui, 'menu'), patch.object(ui, 'prompt', side_effect=['1', str(target), 'n', '', '6', '', '0']), patch('expose.dashboard.serve') as serve, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(interactive(), 0)
-        serve.assert_called_once_with(str(target/'.xpose'), 8765, open_browser=True)
+        serve.assert_called_once_with(str((target/'.xpose').resolve()), 8765, open_browser=True)
 
     def test_empty_review_and_non_git_folder_explain_outcome(self):
         (self.root/'clean.txt').write_text('hello')
