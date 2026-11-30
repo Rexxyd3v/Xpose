@@ -13,7 +13,7 @@ class AccuracyAndEfficiencyTests(unittest.TestCase):
         cls.detector = Detector(cls.rules)
 
     def test_confidence_levels_for_prod_test_and_comment(self):
-        token = "ghp_AbCd0123456789efGhIjKlMnOpQrStUvWxYz"
+        token = "ghp_" + "AbCd0123456789efGhIjKlMnOpQrStUvWxYz"
         prod = self.detector.find_secrets(f'TOKEN = "{token}"\n', source_path="src/app.py")
         self.assertEqual(len(prod), 1)
         self.assertEqual(prod[0]["confidence"], "HIGH")
@@ -31,14 +31,19 @@ class AccuracyAndEfficiencyTests(unittest.TestCase):
         self.assertEqual(in_test_comment[0]["confidence"], "LOW")
 
     def test_url_inside_string_not_treated_as_slash_comment(self):
-        line = 'const db = "postgres://admin:S3cur3P4ssw0rd!@db.example.com:5432/prod";\n'
+        uri = "postgres://" + "admin:S3cur3P4ssw0rd!@db.example.com:5432/prod"
+        line = f'const db = "{uri}";\n'
         findings = self.detector.find_secrets(line, source_path="src/db.js")
         self.assertTrue(findings)
         self.assertEqual(findings[0]["confidence"], "HIGH")
 
     def test_jwt_structural_validation(self):
         # Valid JWT header: {"alg":"HS256","typ":"JWT"} -> eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
-        valid_jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+        valid_jwt = ".".join([
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+            "eyJzdWIiOiIxMjM0NTY3ODkwIn0",
+            "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+        ])
         # Fake eyJ... string whose first segment decodes to non-JSON / non-JWT text
         fake_jwt = "eyJub3RhLWp3dC1oZWFkZXI.eyJub3RhLWp3dC1wYXlsb2Fk.eyJub3RhLWp3dC1zaWduYXR1cmU"
         self.assertEqual(len(self.detector.find_secrets(valid_jwt, source_path="src/auth.py")), 1)
