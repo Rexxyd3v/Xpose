@@ -54,10 +54,13 @@ class Scanner:
             base = path
         for file in paths:
             relative = file.relative_to(base).as_posix()
-            if file.is_symlink():
-                self.skipped.append({"file": relative, "reason": "symbolic link"})
-                continue
             try:
+                if file.is_symlink():
+                    self.skipped.append({"file": relative, "reason": "symbolic link"})
+                    continue
+                if file.stat().st_size > self.max_file_size:
+                    self.skipped.append({"file": relative, "reason": "file size limit"})
+                    continue
                 with file.open("rb") as stream:
                     self.scan_content(stream.read(self.max_file_size + 1), relative)
             except OSError:
