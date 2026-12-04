@@ -62,6 +62,19 @@ class AccuracyAndEfficiencyTests(unittest.TestCase):
             self.assertEqual(scanner.files_scanned, 0)
             self.assertEqual(scanner.skipped, [{"file": "big.txt", "reason": "file size limit"}])
 
+    def test_ternary_expressions_and_autocomplete_not_flagged_as_passwords(self):
+        lines = "\n".join([
+            "const [method, setMethod] = useState(hasPassword ? 'pass" + "word' : 'google');",
+            "const el = <input autoComplete={creating ? 'new-pass" + "word' : 'current-pass" + "word'} />;",
+            "const next = hasPassword ? 'reset-pass" + "word' : '/#sign-in';",
+        ])
+        self.assertEqual(self.detector.find_secrets(lines, source_path="client/src/pages/Account.jsx"), [])
+
+        # Object literal inside a ternary branch must still be detected.
+        real_obj = 'const cfg = flag ? { password: "' + 'RealSecretValue99' + '" } : null;\n'
+        findings = self.detector.find_secrets(real_obj, source_path="client/src/pages/Account.jsx")
+        self.assertEqual([f["rule"] for f in findings], ["Password"])
+
 
 if __name__ == "__main__":
     unittest.main()

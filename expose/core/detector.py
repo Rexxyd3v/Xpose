@@ -216,9 +216,47 @@ def is_placeholder(value, allow_weak=False):
     lower = value.lower()
     if allow_weak and (lower in {"password", "changeme"} or (len(value) >= 8 and len(set(value)) <= 2)):
         return False
-    return (lower in {"password", "changeme", "your_api_key", "your-secret-here", "example", "redacted", "<redacted>"}
+    return (lower in {"password", "changeme", "your_api_key", "your-secret-here", "example", "redacted", "<redacted>", "current-password", "new-password", "one-time-code"}
             or lower.startswith(("your_", "your-", "example_", "example-", "replace_me", "placeholder", "${", "{{", "<your"))
             or (len(value) >= 8 and len(set(value)) <= 2))
+
+def _is_ternary_colon(text, match_start):
+    line_start = text.rfind("\n", 0, match_start) + 1
+    quote, escaped = None, False
+    depth = 0
+    ternary_depths = []
+    i = line_start
+    while i < match_start:
+        ch = text[i]
+        if escaped:
+            escaped = False
+            i += 1
+            continue
+        if quote:
+            if ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+        elif ch in ("(", "[", "{"):
+            depth += 1
+        elif ch in (")", "]", "}"):
+            while ternary_depths and ternary_depths[-1] >= depth:
+                ternary_depths.pop()
+            if depth > 0:
+                depth -= 1
+        elif ch == "?":
+            prev_ch = text[i - 1] if i > line_start else ""
+            next_ch = text[i + 1] if i + 1 < match_start else ""
+            if prev_ch != "?" and next_ch not in ("?", "."):
+                ternary_depths.append(depth)
+        elif ch == ":" and ternary_depths and ternary_depths[-1] == depth:
+            ternary_depths.pop()
+        i += 1
+    return bool(ternary_depths and ternary_depths[-1] == depth)
 
 def _redact_line(line_text, line_start, line_end, candidates):
     spans = []
@@ -260,6 +298,10 @@ class Detector:
             for match in pattern.finditer(line):
                 value = match.group(group)
                 quoted = bool(value and value[:1] in {"'", '"', '`'} and value[-1:] == value[:1])
+                if rule.get("assignment") and code_file:
+                    sep = line[match.start():match.start(group)].rstrip()
+                    if sep.endswith(":") and _is_ternary_colon(line, match.start()):
+                        continue
                 if rule.get("assignment") and code_file and not quoted and value and not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
                     # In source code, a bare name/property/access expression is not a literal credential.
                     # Configuration files retain unquoted literal support (e.g. PASSWORD=abc.def).
