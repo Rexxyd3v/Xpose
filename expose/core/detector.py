@@ -318,6 +318,13 @@ class Detector:
                     continue
                 if not value or len(value) < rule.get("min_length", 0) or is_placeholder(value, rule.get("allow_weak", False)):
                     continue
+                if rule["name"] == "HTTP Authorization":
+                    parts = value.split(None, 1)
+                    if len(parts) == 2 and is_placeholder(parts[1], False):
+                        continue
+                if rule.get("assignment") and code_file and rule["name"] == "Password":
+                    if value.startswith(("/", "#")) or (" " in value and len(value.split()) >= 3):
+                        continue
                 if rule.get("id") == "jwt" or rule["name"] == "JWT":
                     if not _is_valid_jwt(value):
                         continue

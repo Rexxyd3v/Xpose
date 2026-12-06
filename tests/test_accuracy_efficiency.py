@@ -75,6 +75,17 @@ class AccuracyAndEfficiencyTests(unittest.TestCase):
         findings = self.detector.find_secrets(real_obj, source_path="client/src/pages/Account.jsx")
         self.assertEqual([f["rule"] for f in findings], ["Password"])
 
+    def test_http_auth_placeholder_and_password_ui_messages_ignored(self):
+        self.assertEqual(
+            self.detector.find_secrets('Authorization: "Bearer your_token_here"', source_path="src/api.js"),
+            [],
+        )
+        ui_code = "\n".join([
+            'const errors = { password: "Password is required for login" };',
+            'const routes = { password: "/#sign-in" };',
+        ])
+        self.assertEqual(self.detector.find_secrets(ui_code, source_path="src/Login.jsx"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
